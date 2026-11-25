@@ -19,6 +19,7 @@ import {
   SEMESTER_LABELS,
 } from "@/lib/studentDefaults";
 import { downloadCsv } from "@/lib/csv";
+import { i18n } from "@/i18n";
 import { useSessionStorageState } from "@/hooks/useSessionStorageState";
 import Pagination from "@/components/Pagination";
 import ColumnSelector from "@/components/ColumnSelector";
@@ -147,24 +148,31 @@ export default function Payments() {
       Object.keys(params).forEach((key) => !params[key] && delete params[key]);
       const response = await api.get("/payments", { params });
       const columns = [
-        { label: "الطالب", value: (p) => p.studentName },
-        { label: "الكود", value: (p) => p.studentCode },
-        { label: "السنة", value: (p) => p.academicYear },
+        { label: "students.student", value: (p) => p.studentName },
+        { label: "students.studentCode", value: (p) => p.studentCode },
+        { label: "general.academicYear", value: (p) => p.academicYear },
         {
-          label: "نوع الرسوم",
+          label: "payments.feeType",
           value: (p) => FEE_TYPE_LABELS[p.feeType || "academic"],
         },
         {
-          label: "الفصل",
+          label: "reports.semester",
           value: (p) => SEMESTER_LABELS[p.semester] || p.semester,
         },
-        { label: "المبلغ", value: (p) => p.amount },
-        { label: "إجمالي المستحق", value: (p) => p.totalPayable },
-        { label: "المتبقي", value: (p) => p.totalRemaining },
-        { label: "تاريخ الدفع", value: (p) => p.paymentDate },
-        { label: "سجل بواسطة", value: (p) => p.createdByName },
+        { label: "payments.amount", value: (p) => p.amount },
+        { label: "payments.totalDue", value: (p) => p.totalPayable },
+        { label: "payments.totalRemaining", value: (p) => p.totalRemaining },
+        { label: "payments.paymentDate", value: (p) => p.paymentDate },
+        { label: "payments.recordedBy", value: (p) => p.createdByName },
       ];
-      downloadCsv("payments.csv", columns, response.data);
+      downloadCsv(
+        "payments.csv",
+        columns.map(({ label, value }) => ({
+          label: i18n.t(label),
+          value,
+        })),
+        response.data,
+      );
     } catch {
       toast.error("تعذر تصدير المدفوعات");
     }

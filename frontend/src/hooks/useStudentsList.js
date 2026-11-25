@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useClasses } from "@/hooks/useClasses";
 import { downloadCsv, downloadTemplate, uploadCsv } from "@/lib/csv";
+import { i18n } from "@/i18n";
 import { REGISTRATION_PATHS } from "@/lib/studentDefaults";
 import {
   persistSessionStorageValue,
@@ -432,24 +433,41 @@ export function useStudentsList() {
     load(currentPage.current);
   }, [filterSearch, load, syncedFilterSearch]);
 
-  const exportStudents = async () => {
+  const exportStudents = async ({ columns: selectedColumns, limit }) => {
+    const exportableColumns = studentColumns.filter(
+      ({ label, permission }) =>
+        (!permission || has(permission)) && selectedColumns.includes(label),
+    );
+    if (!exportableColumns.length) {
+      toast.error(i18n.t("students.exportNoColumns"));
+      return false;
+    }
+    if (!Number.isInteger(limit) || limit < 1) {
+      toast.error(i18n.t("students.exportInvalidRowCount"));
+      return false;
+    }
+
     try {
       const params = {
         page: 1,
-        limit: 5000,
+        limit,
         ...(debQ ? { search: debQ } : {}),
         ...serializeFilters(normalizeFilters(filters)),
+        ...(sortBy ? { sortBy, sortOrder } : {}),
       };
       const response = await api.get("/students", { params });
       downloadCsv(
         "students.csv",
-        studentColumns.filter(
-          ({ permission }) => !permission || has(permission),
-        ),
+        exportableColumns.map(({ label, value }) => ({
+          label: i18n.t(`students.exportColumns.${label}`),
+          value,
+        })),
         response.data.data,
       );
+      return true;
     } catch {
-      toast.error("تعذر تصدير الطلاب");
+      toast.error(i18n.t("errors.exportStudents"));
+      return false;
     }
   };
 
@@ -550,6 +568,9 @@ export function useStudentsList() {
     doReactivate,
     clearFilters,
     exportStudents,
+    exportColumns: studentColumns
+      .filter(({ permission }) => !permission || has(permission))
+      .map(({ label }) => label),
     importStudents,
     studentTemplate,
     activeCount: Object.values(normalizedFilters).filter((value) =>

@@ -3,6 +3,7 @@ import api from "@/lib/api";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { downloadCsv, uploadCsv } from "@/lib/csv";
+import { i18n } from "@/i18n";
 import {
   persistSessionStorageValue,
   useSessionStorageState,
@@ -16,14 +17,17 @@ const DEFAULT_FILTERS = {
   status: "",
 };
 const classColumns = [
-  { label: "الكود", value: (c) => c.code },
-  { label: "الاسم", value: (c) => c.name },
-  { label: "الصف", value: (c) => c.grade },
-  { label: "الشعبة", value: (c) => c.section },
-  { label: "السنة", value: (c) => c.academicYear },
-  { label: "المعلم", value: (c) => c.teacherName },
-  { label: "الحالة", value: (c) => c.status },
-  { label: "سبب التعطيل", value: (c) => c.deactivationReason },
+  { label: "general.code", value: (c) => c.code },
+  { label: "general.name", value: (c) => c.name },
+  { label: "general.grade", value: (c) => c.grade },
+  { label: "classes.section", value: (c) => c.section },
+  { label: "general.academicYear", value: (c) => c.academicYear },
+  { label: "classes.teacher", value: (c) => c.teacherName },
+  { label: "general.status", value: (c) => c.status },
+  {
+    label: "general.deactivationReason",
+    value: (c) => c.deactivationReason,
+  },
 ];
 const classTemplate = [
   "name",
@@ -125,7 +129,14 @@ export function useClassesList() {
       const params = { page: 1, limit: 5000, search: debQ, ...filters };
       Object.keys(params).forEach((key) => !params[key] && delete params[key]);
       const response = await api.get("/classes", { params });
-      downloadCsv("classes.csv", classColumns, response.data.data);
+      downloadCsv(
+        "classes.csv",
+        classColumns.map(({ label, value }) => ({
+          label: i18n.t(label),
+          value,
+        })),
+        response.data.data,
+      );
     } catch {
       toast.error("تعذر تصدير الصفوف");
     }

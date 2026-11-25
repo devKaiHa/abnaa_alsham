@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { uploadCsv } from "@/lib/csv";
 import { downloadXlsx } from "@/lib/reportExport";
+import { i18n } from "@/i18n";
 import {
   persistSessionStorageValue,
   useSessionStorageState,
@@ -204,9 +205,12 @@ export function useTeachersList() {
       const response = await api.get("/teachers", { params });
       await downloadXlsx("teachers.xlsx", [
         {
-          name: "Teachers",
+          name: i18n.t("teachers.teachers"),
           rows: [
-            teacherTemplate,
+            teacherTemplate.map((header) => {
+              const column = header.replace(/\(.+\)$/, "");
+              return i18n.t(`teachers.exportColumns.${column}`);
+            }),
             ...response.data.data.map((teacher) =>
               teacherTemplate.map((header) =>
                 getTeacherTemplateValue(teacher, header),

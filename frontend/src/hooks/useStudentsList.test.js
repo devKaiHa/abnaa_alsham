@@ -2,6 +2,8 @@ import React, { StrictMode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import api from "@/lib/api";
+import { downloadCsv } from "@/lib/csv";
+import { setLanguage } from "@/i18n";
 import { useStudentsList } from "@/hooks/useStudentsList";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -11,6 +13,10 @@ let mockSearchParams = new URLSearchParams();
 jest.mock("@/lib/api", () => ({
   __esModule: true,
   default: { get: jest.fn(), post: jest.fn() },
+}));
+jest.mock("@/lib/csv", () => ({
+  ...jest.requireActual("@/lib/csv"),
+  downloadCsv: jest.fn(),
 }));
 jest.mock("@/lib/auth", () => ({
   useAuth: () => ({ has: () => true }),
@@ -35,9 +41,12 @@ describe("student list pagination persistence", () => {
 
   beforeEach(() => {
     mockSearchParams = new URLSearchParams();
+    window.localStorage.clear();
+    setLanguage("ar");
     window.sessionStorage.clear();
     window.sessionStorage.setItem("students-list-page", JSON.stringify(4));
     api.post.mockReset();
+    downloadCsv.mockReset();
     api.get.mockImplementation((path, config) => {
       if (path === "/registration-paths")
         return Promise.resolve({ data: { paths: [] } });
@@ -167,6 +176,38 @@ describe("student list pagination persistence", () => {
           sortOrder: "desc",
         }),
       }),
+    );
+  });
+
+  it("exports the requested first rows and only the selected localized columns", async () => {
+    await act(async () => {
+      root.render(<ListHarness />);
+    });
+    api.get.mockClear();
+    api.get.mockResolvedValue({
+      data: { data: [{ student: { fullName: "Student", gender: "female" } }] },
+    });
+    setLanguage("en");
+
+    let success;
+    await act(async () => {
+      success = await window.studentListState.exportStudents({
+        columns: ["fullName", "gender"],
+        limit: 50,
+      });
+    });
+
+    expect(success).toBe(true);
+    expect(api.get).toHaveBeenCalledWith("/students", {
+      params: { page: 1, limit: 50 },
+    });
+    expect(downloadCsv).toHaveBeenCalledWith(
+      "students.csv",
+      [
+        expect.objectContaining({ label: "Full name" }),
+        expect.objectContaining({ label: "Gender" }),
+      ],
+      [{ student: { fullName: "Student", gender: "female" } }],
     );
   });
 

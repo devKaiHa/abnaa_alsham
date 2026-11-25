@@ -320,8 +320,8 @@ export default function Dashboard() {
     if (!stats) return [];
     const sections = [
       {
-        title: "إحصائيات الطلاب",
-        headers: ["المؤشر", "القيمة"],
+        title: i18n.t("dashboard.studentStatistics"),
+        headers: [i18n.t("reports.indicator"), i18n.t("reports.value")],
         rows: [
           ["إجمالي الطلاب", stats.total ?? 0],
           ["الطالبات", stats.female ?? 0],
@@ -331,8 +331,12 @@ export default function Dashboard() {
         ],
       },
       {
-        title: "الطلاب حسب المسار",
-        headers: ["المسار", "الطلاب النشطون", "المنسحبون"],
+        title: i18n.t("dashboard.studentsByPath"),
+        headers: [
+          i18n.t("reports.path"),
+          i18n.t("dashboard.activeStudents"),
+          i18n.t("dashboard.droppedStudents"),
+        ],
         rows: (stats.studentPaths || []).map((item) => [
           item.path,
           item.total ?? 0,
@@ -342,8 +346,8 @@ export default function Dashboard() {
     ];
     if (has("teachers.view")) {
       sections.push({
-        title: "إحصائيات المعلمين",
-        headers: ["المؤشر", "القيمة"],
+        title: i18n.t("dashboard.teachersStatistics"),
+        headers: [i18n.t("reports.indicator"), i18n.t("reports.value")],
         rows: [
           ["إجمالي المعلمين", stats.teacherStats?.total ?? 0],
           ["المعلمات", stats.teacherStats?.female ?? 0],
@@ -378,15 +382,21 @@ export default function Dashboard() {
         });
       });
       sections.push({
-        title: "الإحصائيات المالية",
-        headers: ["المسار", "نوع الرسوم", "المستحق", "المدفوع", "المتبقي"],
+        title: i18n.t("dashboard.financialStatistics"),
+        headers: [
+          i18n.t("reports.path"),
+          i18n.t("payments.feeType"),
+          i18n.t("payments.due"),
+          i18n.t("payments.paid"),
+          i18n.t("payments.remaining"),
+        ],
         rows: financeRows,
       });
     }
     if (hasAny(["attendance.view", "attendance.manage"]) && stats.attendance) {
       sections.push({
-        title: "إحصائيات الحضور اليوم",
-        headers: ["المؤشر", "القيمة"],
+        title: i18n.t("dashboard.todayAttendanceStats"),
+        headers: [i18n.t("reports.indicator"), i18n.t("reports.value")],
         rows: [
           ["التاريخ", stats.attendance.date || ""],
           ["نسبة الحضور", `${stats.attendance.attendanceRate ?? 0}%`],
@@ -402,8 +412,8 @@ export default function Dashboard() {
     }
     if (has("attendance.reports.view")) {
       sections.push({
-        title: "تقارير الغياب المتكرر",
-        headers: ["المؤشر", "القيمة"],
+        title: i18n.t("dashboard.repeatedAbsenceReports"),
+        headers: [i18n.t("reports.indicator"), i18n.t("reports.value")],
         rows: [["عدد التقارير", stats.repeatedAbsenceReports ?? 0]],
       });
     }
@@ -928,7 +938,9 @@ export default function Dashboard() {
               {(stats?.studentPaths || []).map((pathStats, index) => (
                 <StatCard
                   key={pathStats.path}
-                  title={i18n.t("studentsInPath", { 0: pathStats.path })}
+                  title={i18n.t("reports.studentsInPath", {
+                    0: pathStats.path,
+                  })}
                   value={loading ? "…" : pathStats.total}
                   icon={Users}
                   tint={{ bg: "#E0F9FF", fg: "#036A87" }}
@@ -950,7 +962,7 @@ export default function Dashboard() {
                 {(stats?.studentPaths || []).map((pathStats, index) => (
                   <StatCard
                     key={pathStats.path}
-                    title={i18n.t("withdrawnFromPath", {
+                    title={i18n.t("reports.withdrawnFromPath", {
                       0: pathStats.path,
                     })}
                     value={loading ? "…" : pathStats.dropped}

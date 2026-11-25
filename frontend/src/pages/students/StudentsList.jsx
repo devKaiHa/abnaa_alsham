@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useListScrollPosition } from "@/hooks/useListScrollPosition";
 import WhatsAppPhone from "@/components/WhatsAppPhone";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Search,
   Plus,
@@ -26,6 +28,14 @@ import { useStudentsList } from "@/hooks/useStudentsList";
 import { t } from "@/i18n";
 import ColumnSelector from "@/components/ColumnSelector";
 import { useSessionStorageState } from "@/hooks/useSessionStorageState";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const STUDENT_LIST_COLUMNS = [
   { key: "code", label: "الكود" },
@@ -314,11 +324,17 @@ export default function StudentsList() {
     doReactivate,
     clearFilters,
     exportStudents,
+    exportColumns,
     importStudents,
     studentTemplate,
     activeCount,
   } = useStudentsList();
+  const { t: translate } = useTranslation();
   useListScrollPosition(loading);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [selectedExportColumns, setSelectedExportColumns] = useState([]);
+  const [exportRowCount, setExportRowCount] = useState("");
+  const [exporting, setExporting] = useState(false);
   const availableColumns = STUDENT_LIST_COLUMNS.filter(
     ({ permission }) => !permission || has(permission),
   );
@@ -329,6 +345,39 @@ export default function StudentsList() {
   );
   const hasColumn = (key) =>
     availableColumnKeys.includes(key) && selectedColumns.includes(key);
+  const openExportDialog = () => {
+    setSelectedExportColumns(exportColumns);
+    setExportRowCount(String(pagination.total));
+    setExportDialogOpen(true);
+  };
+  const toggleExportColumn = (key) => {
+    setSelectedExportColumns((current) =>
+      current.includes(key)
+        ? current.filter((column) => column !== key)
+        : [...current, key],
+    );
+  };
+  const numericExportRowCount = Number(exportRowCount);
+  const canExport =
+    pagination.total > 0 &&
+    Number.isInteger(numericExportRowCount) &&
+    numericExportRowCount > 0 &&
+    numericExportRowCount <= pagination.total &&
+    selectedExportColumns.length > 0 &&
+    !exporting;
+  const confirmExport = async () => {
+    if (!canExport) return;
+    setExporting(true);
+    try {
+      const succeeded = await exportStudents({
+        columns: selectedExportColumns,
+        limit: numericExportRowCount,
+      });
+      if (succeeded) setExportDialogOpen(false);
+    } finally {
+      setExporting(false);
+    }
+  };
   const renderExtraColumn = (student, column) => {
     const value = column.value(student);
     if (value == null || value === "") return "—";
@@ -393,8 +442,10 @@ export default function StudentsList() {
           )}
           {has("students.view") && (
             <button
-              onClick={exportStudents}
-              className="inline-flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground"
+              onClick={openExportDialog}
+              disabled={loading || exporting}
+              data-testid="export-students-btn"
+              className="inline-flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download className="h-4 w-4" /> تصدير
             </button>
@@ -949,6 +1000,106 @@ export default function StudentsList() {
           </div>
         </div>
       )}
+
+      <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{translate("students.exportStudents")}</DialogTitle>
+            <DialogDescription>
+              {translate("students.exportOptionsDescription")}
+            </DialogDescription>
+          </DialogHeader>
+
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">
+                {translate("students.exportColumnsHeading")}
+              </h3>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedExportColumns(exportColumns)}
+                  className="text-sm text-accent-foreground hover:underline"
+                >
+                  {translate("general.allItems")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedExportColumns([])}
+                  className="text-sm text-accent-foreground hover:underline"
+                >
+                  {translate("general.deselectAll")}
+                </button>
+              </div>
+            </div>
+            <div className="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-border p-3 sm:grid-cols-2">
+              {exportColumns.map((column) => (
+                <label
+                  key={column}
+                  className="flex cursor-pointer items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedExportColumns.includes(column)}
+                    onChange={() => toggleExportColumn(column)}
+                    data-testid={`export-column-${column}`}
+                  />
+                  <span>{translate(`students.exportColumns.${column}`)}</span>
+                </label>
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <label
+              htmlFor="student-export-row-count"
+              className="block text-sm font-medium"
+            >
+              {translate("students.exportRowCount")}
+            </label>
+            <input
+              id="student-export-row-count"
+              type="number"
+              min={pagination.total > 0 ? 1 : 0}
+              max={pagination.total}
+              step="1"
+              value={exportRowCount}
+              onChange={(event) => setExportRowCount(event.target.value)}
+              disabled={pagination.total === 0 || exporting}
+              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+              data-testid="export-student-row-count"
+            />
+            <p className="text-sm text-muted-foreground">
+              {translate("students.exportMatchingCount", {
+                0: pagination.total.toLocaleString(),
+              })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {translate("students.exportRowsHelp")}
+            </p>
+          </section>
+
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setExportDialogOpen(false)}
+              disabled={exporting}
+              className="rounded-lg border border-input px-4 py-2 text-sm"
+            >
+              {translate("general.cancel")}
+            </button>
+            <button
+              type="button"
+              onClick={confirmExport}
+              disabled={!canExport}
+              data-testid="confirm-student-export"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exporting ? translate("general.loading") : translate("general.export")}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

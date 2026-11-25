@@ -40,6 +40,38 @@ describe("frontend localization", () => {
     expect(t("general.selectedCount", { count: 2 })).toBe("2 selected");
   });
 
+  test("interpolates dashboard path statistics in both languages", () => {
+    setLanguage("ar");
+    expect(t("reports.studentsInPath", { 0: "المسار الأول" })).toBe(
+      "طلاب المسار: المسار الأول",
+    );
+    expect(t("reports.withdrawnFromPath", { 0: "المسار الأول" })).toBe(
+      "المنسحبون من المسار: المسار الأول",
+    );
+
+    setLanguage("en");
+    expect(t("reports.studentsInPath", { 0: "Path One" })).toBe(
+      "Students by path: Path One",
+    );
+    expect(t("reports.withdrawnFromPath", { 0: "Path One" })).toBe(
+      "Withdrawn from path: Path One",
+    );
+  });
+
+  test("translates export headers in the selected system language", () => {
+    setLanguage("en");
+    expect(t("students.exportColumns.fullName")).toBe("Full name");
+    expect(t("classes.section")).toBe("Section");
+    expect(t("payments.feeType")).toBe("Fee type");
+    expect(t("teachers.exportColumns.idNumber")).toBe("ID number");
+
+    setLanguage("ar");
+    expect(t("students.exportColumns.fullName")).toBe("الاسم الكامل");
+    expect(t("classes.section")).toBe("الشعبة");
+    expect(t("payments.feeType")).toBe("نوع الرسوم");
+    expect(t("teachers.exportColumns.idNumber")).toBe("رقم الهوية");
+  });
+
   test("does not translate unknown or user-provided text", () => {
     setLanguage("en");
     expect(t("اسم طالب غير معروف")).toBe("اسم طالب غير معروف");
