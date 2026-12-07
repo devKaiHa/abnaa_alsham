@@ -666,6 +666,84 @@ class TestStudents:
             )
             assert restored.status_code == 200, restored.text
 
+    def test_import_requires_only_student_name(self, admin_headers):
+        suffix = uuid.uuid4().hex[:8]
+        full_name = f"TEST Name Only {suffix}"
+        imported = requests.post(
+            f"{API}/students/import",
+            headers=admin_headers,
+            files={
+                "file": (
+                    "students.csv",
+                    f"fullName\n{full_name}\n".encode("utf-8"),
+                    "text/csv",
+                )
+            },
+        )
+        assert imported.status_code == 200, imported.text
+        assert imported.json()["created"] == 1
+
+        students = requests.get(
+            f"{API}/students",
+            headers=admin_headers,
+            params={"search": full_name, "status": "all", "limit": 10},
+        )
+        assert students.status_code == 200, students.text
+        student = students.json()["data"][0]["student"]
+        assert student["fullName"] == full_name
+        assert student["gender"] == ""
+        assert student["registrationPath"] == ""
+
+        missing_name = requests.post(
+            f"{API}/students/import",
+            headers=admin_headers,
+            files={
+                "file": (
+                    "students.csv",
+                    b"fullName\n\n",
+                    "text/csv",
+                )
+            },
+        )
+        assert missing_name.status_code == 400
+
+    def test_import_stores_student_full_information_fields(self, admin_headers):
+        suffix = uuid.uuid4().hex[:8]
+        full_name = f"TEST Full Information {suffix}"
+        csv_body = (
+            "fullName,classSerial,familyName,staffChildren\n"
+            f"{full_name},7-A,TEST Family,true\n"
+        )
+        imported = requests.post(
+            f"{API}/students/import",
+            headers=admin_headers,
+            files={
+                "file": (
+                    "students.csv",
+                    csv_body.encode("utf-8"),
+                    "text/csv",
+                )
+            },
+        )
+        assert imported.status_code == 200, imported.text
+
+        students = requests.get(
+            f"{API}/students",
+            headers=admin_headers,
+            params={"search": full_name, "status": "all", "limit": 10},
+        )
+        assert students.status_code == 200, students.text
+        student_id = students.json()["data"][0]["id"]
+        detail = requests.get(
+            f"{API}/students/{student_id}",
+            headers=admin_headers,
+        )
+        assert detail.status_code == 200, detail.text
+        full_info = detail.json()["fullInfo"]
+        assert full_info["classSerial"] == "7-A"
+        assert full_info["familyName"] == "TEST Family"
+        assert full_info["staffChildren"] is True
+
     def test_import_schema_creates_class_discount_and_payment_records(self, admin_headers):
         original_paths = requests.get(f"{API}/registration-paths", headers=admin_headers).json()["paths"]
         original_discounts = requests.get(f"{API}/discount-options", headers=admin_headers).json()["options"]

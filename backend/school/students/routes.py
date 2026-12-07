@@ -27,6 +27,55 @@ from school.students.services import _augment_student, _augment_students
 
 router = APIRouter()
 
+STUDENT_FULL_INFO_TEXT_FIELDS = (
+    "serial",
+    "classSerial",
+    "classSection",
+    "serial2",
+    "department",
+    "generalRegNumber",
+    "ministerialNumber",
+    "fatherFirstName",
+    "familyName",
+    "secondName",
+    "tripleName",
+    "motherTripleName",
+    "grandfatherName",
+    "ageYears",
+    "nationality",
+    "familyStatus",
+    "primaryLanguage",
+    "distinctiveMarks",
+    "bloodType",
+    "familySize",
+    "siblingsInSchool",
+    "livesWith",
+    "housingGovernorate",
+    "housingRegion",
+    "housingDistrict",
+    "housingTown",
+    "recordNumber",
+    "housingType",
+    "housingOwnership",
+    "fatherMaritalStatus",
+    "fatherSpecialty",
+    "motherMaritalStatus",
+    "motherSpecialty",
+    "originalGovernorate",
+    "registrationAmana",
+    "registrationPlace",
+    "registrationNumber",
+    "enrollmentDate",
+    "enrollmentClass",
+    "branch",
+    "class2",
+    "height",
+    "width",
+    "footSize",
+    "uniformSize",
+    "weight",
+)
+
 
 @router.get("/students")
 async def list_students(search: Optional[str] = None, gender: Optional[str] = None,
@@ -272,7 +321,7 @@ async def student_options(
 @router.post("/students/import")
 async def import_students(file: UploadFile = File(...), current=Depends(require_permission("students.create"))):
     rows = await _read_csv_rows(file)
-    required = {"fullName", "gender", "birthdate", "registrationPath"}
+    required = {"fullName"}
     if not rows or not required.issubset(rows[0].keys()):
         raise HTTPException(400, "قالب الطلاب غير صحيح")
     created = []
@@ -293,15 +342,13 @@ async def import_students(file: UploadFile = File(...), current=Depends(require_
         full_name = text("fullName")
         if not full_name: raise HTTPException(400, f"اسم الطالب مطلوب في الصف {index}")
         gender = text("gender").lower()
-        if gender not in ("male", "female"):
+        if gender and gender not in ("male", "female"):
             raise HTTPException(400, f"الجنس غير صحيح في الصف {index}")
         orphan_of = text("orphanOf").lower()
         if orphan_of and orphan_of not in ("mother", "father", "both"):
             raise HTTPException(400, f"قيمة orphanOf غير صحيحة في الصف {index}")
 
         registration_path = text("registrationPath")
-        if not registration_path:
-            raise HTTPException(400, f"مسار التسجيل الأولي مطلوب في الصف {index}")
         final_registration_path = text("finalRegistrationPath") or registration_path
         configured_paths = await get_registration_paths()
         paths_to_add = [
@@ -366,6 +413,10 @@ async def import_students(file: UploadFile = File(...), current=Depends(require_
         chronic_disease = csv_bool("chronicDisease")
         permanent_habits = csv_bool("permanentHabits")
         bus_registered = csv_bool("busRegistered", bus_fee > 0)
+        full_info = {
+            field: text(field) for field in STUDENT_FULL_INFO_TEXT_FIELDS
+        }
+        full_info["staffChildren"] = csv_bool("staffChildren")
         bus_payable = bus_fee if bus_registered else 0
         if (academic_paid > academic_payable + 0.0001 or
                 books_paid > books_fee + 0.0001 or
@@ -517,7 +568,7 @@ async def import_students(file: UploadFile = File(...), current=Depends(require_
                         "busRegistered": bus_registered,
                         "outfitFee": outfit_fee},
                "currentClassId": class_id, "siblings": [], "previousEducation": [], "islamicLegalEducation": "", "bestAchievement": "",
-               "otherInfo": {"familySmokers": False, "transportation": "", "notes": ""}, "signing": {"parentName": "", "relationToStudent": ""}, "fullInfo": {}, "createdAt": now_iso(), "updatedAt": now_iso()}
+               "otherInfo": {"familySmokers": False, "transportation": "", "notes": ""}, "signing": {"parentName": "", "relationToStudent": ""}, "fullInfo": full_info, "createdAt": now_iso(), "updatedAt": now_iso()}
         await db.students.insert_one(doc); created.append(doc["id"])
         for fee_type, amount in (
             ("academic", academic_paid),
