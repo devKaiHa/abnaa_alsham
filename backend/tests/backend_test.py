@@ -1114,6 +1114,16 @@ class TestStudents:
         inactive_student = next(s for s in inactive.json()["data"] if s["id"] == sid)
         assert inactive_student["deactivationReason"] == "اختبار التعطيل"
         dropped_at = inactive_student["deactivatedAt"]
+        sorted_inactive = requests.get(
+            f"{API}/students?status=inactive&sortBy=deactivatedAt&sortOrder=desc",
+            headers=admin_headers,
+        )
+        assert sorted_inactive.status_code == 200, sorted_inactive.text
+        dropped_dates = [
+            student.get("deactivatedAt") or ""
+            for student in sorted_inactive.json()["data"]
+        ]
+        assert dropped_dates == sorted(dropped_dates, reverse=True)
         student_details = requests.get(f"{API}/students/{sid}", headers=admin_headers)
         assert student_details.status_code == 200
         assert student_details.json()["deactivatedAt"] == dropped_at

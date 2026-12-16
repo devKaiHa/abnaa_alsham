@@ -339,6 +339,7 @@ export default function StudentsList() {
     ({ permission }) => !permission || has(permission),
   );
   const availableColumnKeys = availableColumns.map(({ key }) => key);
+  const showDeactivationDate = filters.status?.includes("inactive");
   const [selectedColumns, setSelectedColumns] = useSessionStorageState(
     "students-list-columns",
     DEFAULT_STUDENT_COLUMNS,
@@ -745,6 +746,8 @@ export default function StudentsList() {
                 {hasColumn("class") && sortableHeader("الصف", "class")}
                 {hasColumn("registrationPath") && sortableHeader("مسار", "registrationPath")}
                 {hasColumn("status") && sortableHeader("الوضع", "status")}
+                {showDeactivationDate &&
+                  sortableHeader("تاريخ الانسحاب", "deactivatedAt")}
                 {hasColumn("orphan") && sortableHeader("يتيم", "orphan")}
                 {availableColumns
                   .filter(
@@ -848,6 +851,11 @@ export default function StudentsList() {
                           </div>
                         )}
                     </td>}
+                    {showDeactivationDate && (
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
+                        {s.deactivatedAt?.slice(0, 10) || "—"}
+                      </td>
+                    )}
                     {hasColumn("orphan") && <td className="px-4 py-3">
                       {s.student?.orphan ? (
                         <span className="inline-flex text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">

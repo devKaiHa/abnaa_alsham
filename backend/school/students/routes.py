@@ -86,7 +86,7 @@ async def list_students(search: Optional[str] = None, gender: Optional[str] = No
                         teacherId: Optional[str] = None,
                         sortBy: Optional[str] = Query(
                             default=None,
-                            regex="^(code|name|gender|birthdate|class|registrationPath|status|orphan)$",
+                            regex="^(code|name|gender|birthdate|class|registrationPath|status|orphan|deactivatedAt)$",
                         ),
                         sortOrder: str = Query(default="asc", regex="^(asc|desc)$"),
                         page: int = 1, limit: int = 20,
@@ -139,6 +139,7 @@ async def list_students(search: Optional[str] = None, gender: Optional[str] = No
             "student.newClass": 1,
             "student.status": 1,
             "student.orphan": 1,
+            "deactivatedAt": 1,
             "currentClassId": 1,
             "fees": 1,
         },
@@ -194,6 +195,7 @@ async def list_students(search: Optional[str] = None, gender: Optional[str] = No
                 "registrationPath": student.get("registrationPath") or "",
                 "status": student.get("status") or "",
                 "orphan": bool(student.get("orphan")),
+                "deactivatedAt": d.get("deactivatedAt") or "",
             }
             value = values[sortBy]
             return value.casefold() if isinstance(value, str) else value
