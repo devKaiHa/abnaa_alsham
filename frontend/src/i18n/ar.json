@@ -448,6 +448,8 @@
       "academicYear": "السنة الدراسية",
       "academicFee": "المستحق من الرسوم الدراسية",
       "academicPaid": "المدفوع من الرسوم الدراسية",
+      "firstSemesterAcademic": "الفصل الأول (المدفوع / المستحق)",
+      "secondSemesterAcademic": "الفصل الثاني (المدفوع / المستحق)",
       "academicRemaining": "المتبقي من الرسوم الدراسية",
       "generalDiscountPercentage": "نسبة الخصم العام",
       "siblingsStaffDiscountPercentage": "نسبة خصم الإخوة والموظفين",

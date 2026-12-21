@@ -84,6 +84,27 @@ def _fee_payables(fees):
     }
 
 
+def _academic_semester_breakdown(academic_payable, academic_paid):
+    total_payable = max(0, float(academic_payable or 0))
+    total_paid = max(0, float(academic_paid or 0))
+    first_payable = total_payable / 2
+    second_payable = total_payable - first_payable
+    first_paid = min(total_paid, first_payable)
+    second_paid = min(max(0, total_paid - first_payable), second_payable)
+    return {
+        "first": {
+            "payable": first_payable,
+            "paid": first_paid,
+            "remaining": max(0, first_payable - first_paid),
+        },
+        "second": {
+            "payable": second_payable,
+            "paid": second_paid,
+            "remaining": max(0, second_payable - second_paid),
+        },
+    }
+
+
 def _clean_fee_type(fee_type):
     if fee_type not in FEE_TYPE_FIELDS:
         raise HTTPException(400, "نوع الرسوم غير صالح")

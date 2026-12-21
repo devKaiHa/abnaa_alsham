@@ -131,6 +131,28 @@ const STUDENT_LIST_COLUMNS = [
     value: (student) => student.fees?.byType?.academic?.paid,
   },
   {
+    key: "firstSemesterAcademic",
+    label: "الفصل الأول (المدفوع / المستحق)",
+    permission: "payments.view",
+    value: (student) => {
+      const semester = student.fees?.bySemester?.first;
+      return semester
+        ? `${semester.paid.toLocaleString()} / ${semester.payable.toLocaleString()}`
+        : "";
+    },
+  },
+  {
+    key: "secondSemesterAcademic",
+    label: "الفصل الثاني (المدفوع / المستحق)",
+    permission: "payments.view",
+    value: (student) => {
+      const semester = student.fees?.bySemester?.second;
+      return semester
+        ? `${semester.paid.toLocaleString()} / ${semester.payable.toLocaleString()}`
+        : "";
+    },
+  },
+  {
     key: "academicRemaining",
     label: "المتبقي الدراسي",
     permission: "payments.view",
@@ -676,6 +698,56 @@ export default function StudentsList() {
                 <option value="paid">مسدَّد بالكامل</option>
               </select>
             </div>
+            {has("payments.view") && (
+              <>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    الفصل الدراسي
+                  </label>
+                  <select
+                    value={filters.semesterPaymentSemester}
+                    onChange={(e) => {
+                      const semesterPaymentSemester = e.target.value;
+                      setFilters({
+                        ...filters,
+                        semesterPaymentSemester,
+                        semesterPaymentStatus: semesterPaymentSemester
+                          ? filters.semesterPaymentStatus
+                          : "",
+                      });
+                    }}
+                    className="w-full rounded-lg border border-input px-3 py-2 text-sm"
+                    data-testid="filter-semester-payment-semester"
+                  >
+                    <option value="">اختر الفصل</option>
+                    <option value="first">الفصل الأول</option>
+                    <option value="second">الفصل الثاني</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">
+                    حالة الدفع للفصل
+                  </label>
+                  <select
+                    value={filters.semesterPaymentStatus}
+                    onChange={(e) =>
+                      setFilters({
+                        ...filters,
+                        semesterPaymentStatus: e.target.value,
+                      })
+                    }
+                    disabled={!filters.semesterPaymentSemester}
+                    className="w-full rounded-lg border border-input px-3 py-2 text-sm"
+                    data-testid="filter-semester-payment-status"
+                  >
+                    <option value="">كل الحالات</option>
+                    <option value="unpaid">غير مدفوع</option>
+                    <option value="partial">دفع جزئي</option>
+                    <option value="paid">مسدَّد بالكامل</option>
+                  </select>
+                </div>
+              </>
+            )}
             <div className="md:col-span-4">
               <button
                 onClick={clearFilters}

@@ -448,6 +448,8 @@
       "academicYear": "Academic year",
       "academicFee": "Tuition fees due",
       "academicPaid": "Tuition fees paid",
+      "firstSemesterAcademic": "First semester (paid / due)",
+      "secondSemesterAcademic": "Second semester (paid / due)",
       "academicRemaining": "Tuition fees remaining",
       "generalDiscountPercentage": "General discount (%)",
       "siblingsStaffDiscountPercentage": "Sibling/staff discount (%)",

@@ -260,6 +260,34 @@ describe("student list pagination persistence", () => {
     );
   });
 
+  it("applies semester payment filters to the student list request", async () => {
+    await act(async () => root.render(<ListHarness />));
+
+    await act(async () => {
+      window.studentListState.setFilters({
+        ...window.studentListState.filters,
+        semesterPaymentSemester: "second",
+        semesterPaymentStatus: "partial",
+      });
+    });
+
+    expect(api.get).toHaveBeenLastCalledWith(
+      "/students",
+      expect.objectContaining({
+        params: expect.objectContaining({
+          semesterPaymentSemester: "second",
+          semesterPaymentStatus: "partial",
+        }),
+      }),
+    );
+    expect(window.studentListState.exportColumns).toEqual(
+      expect.arrayContaining([
+        "firstSemesterAcademic",
+        "secondSemesterAcademic",
+      ]),
+    );
+  });
+
   it("exports the requested first rows and only the selected localized columns", async () => {
     await act(async () => {
       root.render(<ListHarness />);

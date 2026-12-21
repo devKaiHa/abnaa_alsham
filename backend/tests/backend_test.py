@@ -856,6 +856,76 @@ class TestStudents:
             for student in response.json()["data"]
         )
 
+    def test_list_students_filters_by_semester_payment_completion(self, admin_headers):
+        student_response = requests.post(
+            f"{API}/students",
+            headers=admin_headers,
+            json={
+                "student": {
+                    "fullName": f"TEST Semester Payment {uuid.uuid4().hex[:8]}",
+                    "gender": "male",
+                    "registrationPath": "خاص",
+                },
+                "fees": {"academicYear": "2026-2027", "totalPayable": 400},
+                "initialPayment": {
+                    "amount": 230,
+                    "semester": "full_year",
+                    "paymentDate": datetime.utcnow().isoformat(),
+                },
+            },
+        )
+        assert student_response.status_code == 200, student_response.text
+        student_id = student_response.json()["id"]
+
+        list_response = requests.get(
+            f"{API}/students",
+            headers=admin_headers,
+            params={"search": "TEST Semester Payment", "limit": 50},
+        )
+        assert list_response.status_code == 200, list_response.text
+        student = next(
+            item for item in list_response.json()["data"]
+            if item["id"] == student_id
+        )
+        assert student["fees"]["bySemester"]["first"]["paid"] == 200
+        assert student["fees"]["bySemester"]["second"]["paid"] == 30
+
+        first_paid = requests.get(
+            f"{API}/students",
+            headers=admin_headers,
+            params={
+                "search": "TEST Semester Payment",
+                "semesterPaymentSemester": "first",
+                "semesterPaymentStatus": "paid",
+            },
+        )
+        assert first_paid.status_code == 200, first_paid.text
+        assert any(item["id"] == student_id for item in first_paid.json()["data"])
+
+        second_partial = requests.get(
+            f"{API}/students",
+            headers=admin_headers,
+            params={
+                "search": "TEST Semester Payment",
+                "semesterPaymentSemester": "second",
+                "semesterPaymentStatus": "partial",
+            },
+        )
+        assert second_partial.status_code == 200, second_partial.text
+        assert any(item["id"] == student_id for item in second_partial.json()["data"])
+
+        second_paid = requests.get(
+            f"{API}/students",
+            headers=admin_headers,
+            params={
+                "search": "TEST Semester Payment",
+                "semesterPaymentSemester": "second",
+                "semesterPaymentStatus": "paid",
+            },
+        )
+        assert second_paid.status_code == 200, second_paid.text
+        assert all(item["id"] != student_id for item in second_paid.json()["data"])
+
     def test_bulk_promote_students_updates_class_and_payable(self, admin_headers):
         suffix = uuid.uuid4().hex[:8]
         source_response = requests.post(

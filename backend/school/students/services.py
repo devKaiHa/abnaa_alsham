@@ -3,6 +3,7 @@ from typing import Optional
 from school.core.database import db
 from school.payments.fees import (
     _discounted_payable,
+    _academic_semester_breakdown,
     _fee_payables,
     _student_payment_totals,
     _student_totals_for_docs,
@@ -114,6 +115,10 @@ async def _augment_student(
         }
         for fee_type, payable in payable_by_type.items()
     }
+    semester_breakdown = _academic_semester_breakdown(
+        payable_by_type["academic"],
+        totals["byFeeType"].get("academic", 0),
+    )
     doc["fees"] = {"academicYear": ay, "totalPayable": total_payable,
                    "discountEnabled": discount_enabled,
                    "discountPercentage": discount_percentage,
@@ -125,6 +130,7 @@ async def _augment_student(
                    "discountAmount": discount_amount, "netPayable": net_payable,
                    "booksFee": books_fee, "busFee": bus_fee, "busRegistered": bus_registered,
                    "outfitFee": outfit_fee, "byType": breakdown,
+                   "bySemester": semester_breakdown,
                    "overallPayable": net_payable + books_fee + bus_fee + outfit_fee,
                    "totalPaid": totals["totalPaid"],
                    "remaining": max(0, net_payable + books_fee + bus_fee + outfit_fee - totals["totalPaid"])}

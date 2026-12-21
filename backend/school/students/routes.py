@@ -16,6 +16,7 @@ from school.core.services import (
     require_permission,
 )
 from school.payments.fees import (
+    _academic_semester_breakdown,
     _fee_payables,
     _overall_student_payable,
     _student_payment_totals,
@@ -83,6 +84,12 @@ async def list_students(search: Optional[str] = None, gender: Optional[str] = No
                         finalRegistrationPath: Optional[str] = None,
                         classId: Optional[str] = None, status: Optional[str] = None,
                         academicYear: Optional[str] = None, paymentStatus: Optional[str] = None,
+                        semesterPaymentSemester: Optional[str] = Query(
+                            default=None, regex="^(first|second)$"
+                        ),
+                        semesterPaymentStatus: Optional[str] = Query(
+                            default=None, regex="^(paid|partial|unpaid)$"
+                        ),
                         teacherId: Optional[str] = None,
                         sortBy: Optional[str] = Query(
                             default=None,
@@ -93,8 +100,13 @@ async def list_students(search: Optional[str] = None, gender: Optional[str] = No
                         current=Depends(require_permission("students.view"))):
     # Inactive records are retained for history but stay out of normal lists.
     permissions = set(current.get("permissions") or [])
-    if paymentStatus and "payments.view" not in permissions:
+    if (
+        (paymentStatus or semesterPaymentStatus or semesterPaymentSemester)
+        and "payments.view" not in permissions
+    ):
         raise HTTPException(403, "لا تملك صلاحية عرض بيانات المدفوعات")
+    if bool(semesterPaymentSemester) != bool(semesterPaymentStatus):
+        raise HTTPException(400, "يجب تحديد الفصل الدراسي وحالة الدفع معاً")
     statuses = _split_filter_values(status)
     q = {}
     if gender: q["student.gender"] = gender
@@ -162,6 +174,22 @@ async def list_students(search: Optional[str] = None, gender: Optional[str] = No
             if paymentStatus == "unpaid": return paid == 0
             return True
         matched_docs = [d for d in matched_docs if matches(d)]
+    if semesterPaymentSemester and semesterPaymentStatus:
+        def matches_semester_payment(doc):
+            payable = _fee_payables(doc.get("fees") or {})["academic"]
+            paid = totals_by_student[doc["id"]]["byFeeType"].get("academic", 0)
+            semester = _academic_semester_breakdown(payable, paid)[
+                semesterPaymentSemester
+            ]
+            semester_payable = semester["payable"]
+            semester_paid = semester["paid"]
+            if semesterPaymentStatus == "paid":
+                return semester_payable > 0 and semester_paid >= semester_payable
+            if semesterPaymentStatus == "partial":
+                return 0 < semester_paid < semester_payable
+            return semester_payable > 0 and semester_paid == 0
+
+        matched_docs = [d for d in matched_docs if matches_semester_payment(d)]
     financial_docs = matched_docs
     if "all" not in statuses:
         matched_docs = [

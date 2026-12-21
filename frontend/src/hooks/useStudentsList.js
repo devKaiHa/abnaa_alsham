@@ -20,6 +20,8 @@ const DEFAULT_FILTERS = {
   status: [],
   academicYear: "",
   paymentStatus: "",
+  semesterPaymentSemester: "",
+  semesterPaymentStatus: "",
   finalRegistrationPath: [],
 };
 
@@ -52,6 +54,8 @@ const getFiltersFromSearchParams = (searchParams) => {
     "orphan",
     "academicYear",
     "paymentStatus",
+    "semesterPaymentSemester",
+    "semesterPaymentStatus",
   ];
   if (!keys.some((key) => searchParams.has(key))) return null;
   return normalizeFilters(
@@ -146,6 +150,26 @@ const studentColumns = [
   {
     label: "academicPaid",
     value: (s) => s.fees?.byType?.academic?.paid,
+    permission: "payments.view",
+  },
+  {
+    label: "firstSemesterAcademic",
+    value: (s) => {
+      const semester = s.fees?.bySemester?.first;
+      return semester
+        ? `${semester.paid.toLocaleString()} / ${semester.payable.toLocaleString()}`
+        : "";
+    },
+    permission: "payments.view",
+  },
+  {
+    label: "secondSemesterAcademic",
+    value: (s) => {
+      const semester = s.fees?.bySemester?.second;
+      return semester
+        ? `${semester.paid.toLocaleString()} / ${semester.payable.toLocaleString()}`
+        : "";
+    },
     permission: "payments.view",
   },
   {
