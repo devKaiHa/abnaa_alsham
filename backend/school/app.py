@@ -1,8 +1,9 @@
 import logging
 from contextlib import asynccontextmanager
 import os
+import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
@@ -48,6 +49,27 @@ async def lifespan(app):
 
 app = FastAPI(title="IQRA School API", lifespan=lifespan)
 app.middleware("http")(audit_data_changes)
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    started_at = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        elapsed_ms = (time.perf_counter() - started_at) * 1000
+        logging.getLogger("school.requests").info(
+            "%s %s %s %.2fms",
+            request.method,
+            request.url.path,
+            status_code,
+            elapsed_ms,
+        )
+
+
 app.add_middleware(RequestBodyLimitMiddleware, max_body_size=MAX_UPLOAD_BYTES + 1024 * 1024)
 
 # FastAPI takes the first match. Keep this order so literal paths get their turn.
