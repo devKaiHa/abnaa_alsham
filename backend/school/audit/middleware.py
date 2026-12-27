@@ -108,3 +108,23 @@ def _audit_route_label(path):
             continue
         return part.replace("-", " ").replace("_", " ").strip().title()
     return "Request"
+
+
+async def record_login_attempt(username, status_code, user=None, branch_id=None):
+    succeeded = status_code < 400
+    record = {
+        "id": str(uuid.uuid4()),
+        "method": "POST",
+        "path": "/api/auth/login",
+        "requestLabel": "Login",
+        "authEvent": "login_success" if succeeded else "login_failure",
+        "statusCode": status_code,
+        "userId": user.get("id") if succeeded and user else None,
+        "username": (user.get("username") if succeeded and user else username)[:100],
+        "branchId": branch_id if succeeded else None,
+        "createdAt": now_iso(),
+    }
+    try:
+        await raw_db.audit_logs.insert_one(record)
+    except PyMongoError:
+        logging.exception("Failed to write login audit log")

@@ -13,6 +13,40 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from school.audit import middleware
 
 
+@pytest.mark.parametrize(
+    ("status_code", "auth_event", "user", "branch_id"),
+    [
+        (200, "login_success", {"id": "user-1", "username": "staff"}, "branch-1"),
+        (401, "login_failure", None, None),
+        (429, "login_failure", None, None),
+    ],
+)
+def test_login_attempts_are_audited_without_credentials(
+    monkeypatch, status_code, auth_event, user, branch_id
+):
+    records = []
+
+    class AuditLogs:
+        async def insert_one(self, record):
+            records.append(record)
+
+    monkeypatch.setattr(middleware, "raw_db", SimpleNamespace(audit_logs=AuditLogs()))
+    asyncio.run(
+        middleware.record_login_attempt(
+            "staff", status_code, user=user, branch_id=branch_id
+        )
+    )
+
+    assert len(records) == 1
+    record = records[0]
+    assert record["authEvent"] == auth_event
+    assert record["statusCode"] == status_code
+    assert record["username"] == "staff"
+    assert record["userId"] == (user["id"] if status_code < 400 else None)
+    assert record["branchId"] == (branch_id if status_code < 400 else None)
+    assert "password" not in record
+
+
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
 def test_audited_mutation_sends_complete_response(monkeypatch, method):
     audit_records = []

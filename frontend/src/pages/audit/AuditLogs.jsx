@@ -91,6 +91,8 @@ export default function AuditLogs() {
     setAppliedFilters(EMPTY_FILTERS);
   };
   const requestLabel = (item) => {
+    if (item.authEvent === "login_success") return t("auditLog.loginSucceeded");
+    if (item.authEvent === "login_failure") return t("auditLog.loginFailed");
     if (item.requestLabel) return item.requestLabel;
     const parts = (item.path || "").split("/").filter(Boolean);
     const resource = parts
@@ -304,7 +306,13 @@ export default function AuditLogs() {
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 tabular-nums">
-                    <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        item.statusCode < 400
+                          ? "bg-green-100 text-green-700"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
                       {item.statusCode}
                     </span>
                   </td>

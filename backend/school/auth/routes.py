@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from school.audit.middleware import record_login_attempt
 from school.auth.permissions import PERMISSIONS_CATALOG
 from school.auth.schemas import LoginIn
 from school.branches.schemas import SelectBranchIn
@@ -37,16 +38,25 @@ def _auth_user_payload(user, branches, active_branch_id=None):
 
 @router.post("/auth/login")
 async def login(body: LoginIn, request: Request):
-    await limit_attempts(request, "staff", 60)
+    try:
+        await limit_attempts(request, "staff", 60)
+    except HTTPException as error:
+        await record_login_attempt(body.username, error.status_code)
+        raise
+
     user = await raw_db.users.find_one({"username": body.username})
     if not user or not verify_pw(body.password, user.get("password", "")):
+        await record_login_attempt(body.username, 401)
         raise HTTPException(401, "اسم المستخدم أو كلمة المرور غير صحيحة")
+
     perms = await compute_user_permissions(user)
     branches = await accessible_branches(user, perms)
     if not branches:
+        await record_login_attempt(body.username, 403)
         raise HTTPException(403, "لا تملك صلاحية الوصول إلى أي فرع")
+
     active_branch = branches[0] if len(branches) == 1 else None
-    return {
+    result = {
         "token": create_token(
             user["id"],
             user["username"],
@@ -62,6 +72,13 @@ async def login(body: LoginIn, request: Request):
             active_branch["id"] if active_branch else None,
         ),
     }
+    await record_login_attempt(
+        body.username,
+        200,
+        user=user,
+        branch_id=active_branch["id"] if active_branch else None,
+    )
+    return result
 
 
 @router.post("/auth/select-branch")
